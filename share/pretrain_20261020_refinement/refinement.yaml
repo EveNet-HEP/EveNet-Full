@@ -73,6 +73,10 @@ network:
     use_pair_representation: true
   Classification:
     use_pair_representation: true
+  ReconGeneration:
+    use_pair_representation: true
+  TruthGeneration:
+    use_pair_representation: true
   Body:
     PairCreator:
       create: [logDeltaR, logMass, logKT, logPTRatio]

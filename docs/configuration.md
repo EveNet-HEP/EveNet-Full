@@ -125,6 +125,18 @@ objects can read these summaries; see [shared event tokens](model_architecture.m
 Each receiving module concatenates the tokens and uses its own two-layer MLP,
 whose intermediate width follows that module's existing hidden-dimension setting.
 
+`network.ReconGeneration.use_pair_representation` and
+`network.TruthGeneration.use_pair_representation` independently enable final PET
+pair states as attention biases in the existing generation transformer blocks.
+Both default to `false` for legacy checkpoint compatibility. Enabling either
+requires a nonempty `Body.PairCreator.create` and
+`Body.PET.attention_bias_type: IterativeUpdate`. Each head owns its own
+`PairToAttentionBias` projection, using PET's `pair_dim` and the head's `num_heads`.
+Padding, diagonal pairs, and invalid pair entries contribute zero pair bias;
+attention restrictions still block the corresponding edges. Training and
+diffusion sampling use the same final pair state and latent pair mask. The
+current `pretrain_20261020_refinement/refinement.yaml` sanity run enables both.
+
 ---
 
 <a id="physics-metadata"></a>

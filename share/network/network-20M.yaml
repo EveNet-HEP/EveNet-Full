@@ -108,6 +108,7 @@ GlobalGeneration:
   dropout: 0.0
 
 ReconGeneration:
+  use_pair_representation: false
   hidden_dim: 256
   num_layers: 1
   num_heads: 4
@@ -119,6 +120,7 @@ ReconGeneration:
   extend_batch: true
 
 TruthGeneration:
+  use_pair_representation: false
   hidden_dim: 256
   num_layers: 1
   num_heads: 4

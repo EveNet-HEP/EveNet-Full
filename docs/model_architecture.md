@@ -180,6 +180,15 @@ Two sibling diffusion heads branch off from the shared body, each with a distinc
 
 > 💡 `GlobalGeneration` remains available as an **independent** diffusion network for event-level scalars. It conditions on the normalized global tokens but does not connect through the PET/ObjectEncoder stack, so you can enable or disable it without affecting the primary generative heads.
 
+`ReconGeneration` and `TruthGeneration` can also consume the final PET pair state
+directly via their respective `use_pair_representation` settings (default
+`false`). Each head independently projects the ordered pair state into one
+additive bias per attention head and applies it in every existing generation
+transformer block. The blocks retain their padding and information-flow masks.
+The neutrino schedule uses the unified observed-plus-neutrino latent pairs;
+event tokens remain outside the pair axes and enter through the existing
+concat-MLP conditioning readout. Training and sampling use this same path.
+
 ---
 
 <a id="progressive-training"></a>
