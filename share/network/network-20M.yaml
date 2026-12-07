@@ -16,6 +16,8 @@ Body:
     skip_connection: true
 
   PET:
+    num_event_tokens: 0 # Set to 4 to enable shared event summaries.
+    allow_neutrino_to_observed_attention: true
     num_feature_keep: 0
     feature_drop: 0.1
     hidden_dim: 256

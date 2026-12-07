@@ -46,6 +46,108 @@ Implementation details live near the top of [`evenet/network/evenet_model.py`](.
 ### 🧵 Object Encoder
 Outputs from the PET body and global tokens meet in the `ObjectEncoder`, which mixes information across objects. Attention depth, head counts, positional embedding size, and skip connections are controlled by `Body.ObjectEncoder` (see [configuration reference](configuration.md#network-templates)).
 
+### Shared event tokens
+
+Following the shared-summary-token placement in
+[OmniLearned, Section II.5](https://arxiv.org/html/2510.24066v2#S2.SS5), PET can
+prepend multiple learnable event tokens before its global transformer blocks:
+
+```yaml
+network:
+  Body:
+    PET:
+      num_event_tokens: 4
+```
+
+The default is `0`, including in the supplied templates. Zero adds no parameters
+or state-dict keys and preserves the existing computation and three-value PET
+return interface. A positive integer adds `num_event_tokens * hidden_dim`
+parameters in `PET.event_tokens`, plus independent concat-MLP readouts in
+`ObjectEncoder` and each instantiated event-generation head.
+Enabling tokens on an older checkpoint requires pretrained-weight loading rather
+than a strict resume.
+
+Tokens enter after object time conditioning and local embedding, and evolve
+jointly with valid object tokens in the deterministic, observed-generation, and
+neutrino-generation schedules. Object-level time conditioning and the separate
+global-feature pathway are unchanged. Event tokens have no physical coordinates,
+local neighbors, pair features, or triangle entries. Pair attention biases are
+zero on token rows/columns; padding masks and attention restrictions are extended
+to the enlarged transformer sequence. `ObjectToPair` still receives objects only.
+
+`PETBody.forward(..., return_event_tokens=True)` appends the final `[B, K, D]`
+tokens to its usual three outputs (`None` when disabled). Object and pair outputs
+retain their original sizes. `EveNetModel.forward` exposes the enabled tokens as
+`event_tokens/{schedule}` in its nested output, including the final pass of
+segmentation refinement; prediction output retains these representations.
+
+The readout concatenates all K tokens in their learned slot order, preserving
+their individual features: `[B, K, D] -> [B, K*D]`. Each `event_context_projection`
+is an independent `Linear(K*D, H) -> GELU -> Linear(H, output_dim)` MLP, with H
+taken from the receiving module's configured hidden width. `ObjectEncoder` adds
+its readout to its single event-vector output for deterministic heads.
+`ReconGeneration` and `TruthGeneration` each add their own readout to per-object
+conditioning. These MLPs share no weights with object/global bridges or with each
+other, including when input and output widths match. The readout modules are
+absent when event tokens are disabled. Changing K changes the MLP input shapes;
+previous mean-readout checkpoints require initialization of the new MLPs.
+Tokens never become
+extra prediction slots, diffusion targets, or pair-loss entries. The independent
+`GlobalGeneration` module retains its existing inputs.
+
+Event tokens can read every valid object. To prevent summary-mediated feedback,
+an object query that is blocked from any valid source cannot read event tokens
+or their generation-head readout. This applies across attention heads and ignores
+restrictions on padding alone. Thus, with neutrino-to-observed attention disabled,
+observed objects cannot receive neutrino information through shared summaries;
+neutrinos still use them. Training and sampling use the same rule. With unrestricted
+attention, objects and event tokens exchange information in both directions.
+
+### Unified latent pairs
+
+With `Body.PET.attention_bias_type: IterativeUpdate`, physical initialization and
+latent updates use separate masks. `PairCreator` computes physical features only
+for observed objects, including perturbed observed objects in reconstruction
+diffusion. Projected neutrino inputs are never interpreted as physical momenta.
+Their initial physical pair embeddings are zero, but all valid observed and
+neutrino objects participate in the configured `ObjectToPair`, triangle, and
+transition operations. Padding remains excluded. Returned pair diagnostics use
+`mask` for latent validity and `physical_mask` for physical initialization.
+
+Immediately after the initial pair embedding, one FiLM transform conditions each
+ordered pair on both effective endpoint times `(t_i, t_j)`. It reuses PET's object
+Fourier time embedding, with independent endpoint projections for scale and shift.
+The output projection is bias-free and zero-initialized: initial FiLM is an
+identity, and pairs with two zero-time endpoints retain an identity transform
+even after training. Clean objects have time zero; perturbed objects use the
+diffusion time. FiLM uses the latent mask so neutrino pairs can acquire time
+conditioning without physical features.
+
+```yaml
+network:
+  Body:
+    PET:
+      allow_neutrino_to_observed_attention: true
+```
+
+The supplied network templates enable bidirectional neutrino/observed attention.
+Older configurations that omit this option retain the restricted direction:
+neutrinos can read observed objects, but observed objects cannot read neutrinos.
+This applies to both PET and the truth-generation head. In restricted mode, each
+pair-update block is also evaluated on the isolated observed subgraph, and those
+results replace its observed-observed entries. This reuses the same weights and
+prevents indirect feedback through incoming multiplication or transposed triangle
+attention, at the cost of an additional pair-update evaluation. Mixed and
+neutrino-neutrino latent pairs remain active. The physical local-neighborhood
+branch continues to use observed objects only.
+
+Training and diffusion sampling apply the same masks and time conditioning.
+Deterministic and observed-generation schedules keep their existing object sets
+and physical initialization. `SimpleAddition` retains its physical-only bias.
+Iterative models gain `PET.pair_time_embed_linear.weight`; older checkpoints can
+use the existing pretrained-weight loading path, but a strict resume requires
+the new parameter and matching optimizer state.
+
 ---
 
 <a id="task-heads"></a>

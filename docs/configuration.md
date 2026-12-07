@@ -117,6 +117,14 @@ Files under `share/network/` specify architectural hyperparameters for the share
 
 > 🧠 Combine template overrides with component toggles: disable `Body.PET.feature_drop` during fine-tuning, or shrink head hidden sizes for small datasets.
 
+`network.Body.PET.num_event_tokens` is a non-negative integer (default `0`). Set
+it to `4`, for example, to enable shared learnable event summaries across all PET
+schedules. Zero preserves the legacy parameter keys and behavior. The existing
+`allow_neutrino_to_observed_attention` setting also controls whether observed
+objects can read these summaries; see [shared event tokens](model_architecture.md#shared-event-tokens).
+Each receiving module concatenates the tokens and uses its own two-layer MLP,
+whose intermediate width follows that module's existing hidden-dimension setting.
+
 ---
 
 <a id="physics-metadata"></a>

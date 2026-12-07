@@ -11,11 +11,13 @@ normalization tensors; they do not include optimizer state or EMA copies.
 | YAML | Pair state / classification pair bias | Triangle multiplication | Triangle attention | Contrastive loss | Parameters |
 | --- | --- | --- | --- | --- | ---: |
 | `no_pair.yaml` | off | off | off | off | 9,055,398 |
-| `pair_no_triangle.yaml` | on | off | off | off | 9,713,944 |
-| `pair_triangle.yaml` | on | on | on | off | 9,996,568 |
-| `pair_triangle_contrastive.yaml` | on | on | on | on | 10,001,848 |
+| `pair_no_triangle.yaml` | on | off | off | off | 9,736,472 |
+| `pair_triangle.yaml` | on | on | on | off | 10,019,096 |
+| `pair_triangle_contrastive.yaml` | on | on | on | on | 10,024,376 |
 
 The models share backbone dimensions, not exactly equal parameter counts.
+Pair variants include the zero-initialized endpoint-time FiLM projection
+(22,528 parameters); it is an identity when both endpoint times are zero.
 `pair_no_triangle` retains pair embeddings, object-to-pair updates, pair
 transitions and pair attention biases, but no triangle operations. Both triangle
 runs use identical architecture except the 5,280-parameter contrastive projector.
